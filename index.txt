@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<meta name="theme-color" content="#0f172a" />
+<title>Kronometre</title>
+<style>
+:root {
+--bg: #0f172a;
+--card: #1e293b;
+--text: #f8fafc;
+--muted: #94a3b8;
+--accent: #38bdf8;
+--start: #22c55e;
+--stop: #ef4444;
+--lap: #334155;
+--best: #4ade80;
+--worst: #f87171;
+}
+* { box-sizing: border-box; }
+body {
+margin: 0;
+font-family: system-ui, -apple-system, sans-serif;
+background: var(--bg);
+color: var(--text);
+min-height: 100dvh;
+display: flex;
+justify-content: center;
+padding: 20px;
+}
+.app {
+width: 100%;
+max-width: 460px;
+display: flex;
+flex-direction: column;
+gap: 18px;
+}
+.display-card {
+background: var(--card);
+border-radius: 24px;
+padding: 36px 20px;
+text-align: center;
+box-shadow: 0 12px 30px rgba(0,0,0,.25);
+}
+.time {
+font-variant-numeric: tabular-nums;
+font-size: clamp(2.6rem, 11vw, 4rem);
+font-weight: 700;
+letter-spacing: 1px;
+}
+.controls {
+display: grid;
+grid-template-columns: 1fr 1fr 1fr;
+gap: 12px;
+}
+button {
+border: 0;
+border-radius: 16px;
+padding: 16px 12px;
+font-size: 1rem;
+font-weight: 600;
+color: var(--text);
+cursor: pointer;
+}
+button:disabled { opacity: .45; cursor: not-allowed; }
+.btn-start { background: var(--start); color: #052e16; }
+.btn-stop { background: var(--stop); }
+.btn-lap { background: var(--lap); }
+.btn-reset { background: #475569; }
+.laps {
+background: var(--card);
+border-radius: 20px;
+padding: 12px 16px;
+max-height: 50dvh;
+overflow-y: auto;
+}
+.lap-row {
+display: flex;
+justify-content: space-between;
+padding: 12px 4px;
+border-bottom: 1px solid rgba(255,255,255,.08);
+font-variant-numeric: tabular-nums;
+}
+.lap-row:last-child { border-bottom: 0; }
+.best { color: var(--best); font-weight: 600; }
+.worst { color: var(--worst); font-weight: 600; }
+</style>
+</head>
+<body>
+<main class="app">
+<section class="display-card">
+<div id="display" class="time">00:00.00</div>
+</section>
+
+<section class="controls">
+<button id="startBtn" class="btn-start">Başlat</button>
+<button id="lapBtn" class="btn-lap" disabled>Tur</button>
+<button id="resetBtn" class="btn-reset" disabled>Sıfırla</button>
+</section>
+
+<section id="laps" class="laps" aria-label="Tur kayıtları"></section>
+</main>
+
+<script>
+const STORAGE_KEY = "stopwatch_laps_v1";
+let running = false;
+let startTime = 0;
+let elapsed = 0;
+let lastLapTotal = 0;
+let rafId = null;
+let laps = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
+
+const displayEl = document.getElementById("display");
+const startBtn = document.getElementById("startBtn");
+const lapBtn = document.getElementById("lapBtn");
+const resetBtn = document.getElementById("resetBtn");
+const lapsEl = document.getElementById("laps");
+
+function formatMs(ms) {
+const totalCentis = Math.floor(ms / 10);
+const centis = totalCentis % 100;
+const totalSec = Math.floor(totalCentis / 100);
+const secs = totalSec % 60;
+const mins = Math.floor(totalSec / 60);
+return ${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}.${String(centis).padStart(2, "0")}`;
+}
+
+function currentElapsed() {
+return running ? elapsed + (performance.now() - startTime) : elapsed;
+}
+
+function renderLaps() {
+if (!laps.length) {
+lapsEl.innerHTML = '<div class="lap-row" style="color:var(--muted)">Henüz tur kaydı yok</div>';
+return;
+}
+const durations = laps.map(l => l.split);
+const minVal = laps.length >= 2 ? Math.min(...durations) : null;
+const maxVal = laps.length >= 2 ? Math.max(...durations) : null;
+
+lapsEl.innerHTML = laps
+.slice()
+.reverse()
+.map((lap) => {
+let cls = "";
+if (minVal !== null && lap.split === minVal) cls = "best";
+else if (maxVal !== null && lap.split === maxVal) cls = "worst";
+return &lt;div class="lap-row"&gt; &lt;span&gt;Tur${lap.index}</span>
+<span class="{formatMs(lap.split)}</span>
+<span>${formatMs(lap.total)}</span>
+</div>`;
+})
+.join("");
+}
+
+function tick() {
+displayEl.textContent = formatMs(currentElapsed());
+if (running) rafId = requestAnimationFrame(tick);
+}
+
+startBtn.addEventListener("click", () => {
+if (!running) {
+running = true;
+startTime = performance.now();
+startBtn.textContent = "Durdur";
+startBtn.className = "btn-stop";
+lapBtn.disabled = false;
+resetBtn.disabled = true;
+tick();
+} else {
+elapsed = currentElapsed();
+running = false;
+cancelAnimationFrame(rafId);
+startBtn.textContent = "Devam";
+startBtn.className = "btn-start";
+lapBtn.disabled = true;
+resetBtn.disabled = elapsed === 0;
+displayEl.textContent = formatMs(elapsed);
+}
+});
+
+lapBtn.addEventListener("click", () => {
+if (!running) return;
+const total = currentElapsed();
+const split = total - lastLapTotal;
+lastLapTotal = total;
+laps.push({ index: laps.length + 1, split, total });
+localStorage.setItem(STORAGE_KEY, JSON.stringify(laps));
+renderLaps();
+});
+
+resetBtn.addEventListener("click", () => {
+running = false;
+cancelAnimationFrame(rafId);
+elapsed = 0;
+lastLapTotal = 0;
+laps = [];
+localStorage.removeItem(STORAGE_KEY);
+displayEl.textContent = "00:00.00";
+startBtn.textContent = "Başlat";
+startBtn.className = "btn-start";
+lapBtn.disabled = true;
+resetBtn.disabled = true;
+renderLaps();
+});
+
+renderLaps();
+</script>
+</body>
+</html>
