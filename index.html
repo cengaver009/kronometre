@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Video Kronometre & Analiz</title>
+  <title>Video Cetveli & Kare Analizi</title>
   <style>
     :root {
       --bg: #0f172a;
@@ -15,8 +15,6 @@
       --go: #22c55e;
       --stop: #ef4444;
       --gap: #f59e0b;
-      --tag: #334155;
-      --tag-active: #0284c7;
     }
     * { box-sizing: border-box; }
     body {
@@ -27,7 +25,7 @@
       padding: 16px;
     }
     .app {
-      max-width: 780px;
+      max-width: 820px;
       margin: 0 auto;
       display: flex;
       flex-direction: column;
@@ -39,11 +37,54 @@
       padding: 14px;
       box-shadow: 0 10px 25px rgba(0,0,0,.22);
     }
+    .stage {
+      position: relative;
+      border-radius: 12px;
+      overflow: hidden;
+      background: #000;
+    }
     video {
       width: 100%;
-      max-height: 52dvh;
+      max-height: 54dvh;
+      display: block;
+    }
+    .overlay-hud {
+      position: absolute;
+      left: 10px;
+      top: 10px;
+      background: rgba(15, 23, 42, 0.82);
+      border: 1px solid rgba(148, 163, 184, 0.35);
+      border-radius: 10px;
+      padding: 6px 10px;
+      font-variant-numeric: tabular-nums;
+      font-size: 0.84rem;
+      pointer-events: none;
+    }
+    .overlay-ticks {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background-image:
+        repeating-linear-gradient(
+          to right,
+          rgba(56, 189, 248, 0.28) 0 1px,
+          transparent 1px 10%
+        );
+      opacity: 0.55;
+    }
+    .ruler-wrap {
+      margin-top: 10px;
+      background: var(--card-2);
       border-radius: 12px;
-      background: #000;
+      padding: 10px;
+      border: 1px solid rgba(255,255,255,.1);
+    }
+    canvas.ruler {
+      width: 100%;
+      height: 68px;
+      display: block;
+      cursor: crosshair;
+      touch-action: none;
     }
     .row {
       display: flex;
@@ -55,7 +96,7 @@
     .between { justify-content: space-between; }
     .readout-group {
       display: flex;
-      gap: 16px;
+      gap: 12px;
       flex-wrap: wrap;
       font-variant-numeric: tabular-nums;
     }
@@ -65,62 +106,39 @@
       border-radius: 12px;
     }
     .readout-label {
-      font-size: 0.72rem;
+      font-size: 0.7rem;
       color: var(--muted);
       text-transform: uppercase;
-      letter-spacing: .04em;
     }
-    .readout {
-      font-size: 1.25rem;
-      font-weight: 700;
-    }
+    .readout { font-size: 1.15rem; font-weight: 700; }
     button, select, input[type="text"], label.file-btn {
       border: 0;
       border-radius: 12px;
-      padding: 10px 14px;
-      font-size: 0.92rem;
+      padding: 10px 13px;
+      font-size: 0.9rem;
       font-weight: 600;
       cursor: pointer;
       color: #fff;
       background: #334155;
       touch-action: manipulation;
     }
-    input[type="text"] {
-      background: var(--card-2);
-      border: 1px solid rgba(255,255,255,.14);
-      cursor: text;
-      min-width: 170px;
-      flex: 1;
-    }
     label.file-btn { background: var(--accent); color: #082f49; }
     input[type="file"] { display: none; }
-    .tag-btn { background: var(--tag); padding: 8px 12px; font-size: 0.85rem; }
-    .tag-btn.active { background: var(--tag-active); outline: 2px solid #7dd3fc; }
     .btn-go { background: var(--go); color: #052e16; }
     .btn-stop { background: var(--stop); }
     .btn-gap { background: var(--gap); color: #1c1917; }
-    .seg-btn.active { background: var(--accent); color: #082f49; }
     button:disabled { opacity: .45; cursor: not-allowed; }
-    .table-wrap { overflow-x: auto; }
     table {
       width: 100%;
       border-collapse: collapse;
       font-variant-numeric: tabular-nums;
-      font-size: 0.88rem;
+      font-size: 0.86rem;
     }
     th, td {
-      padding: 9px 6px;
+      padding: 8px 6px;
       border-bottom: 1px solid rgba(255,255,255,.08);
       text-align: left;
       white-space: nowrap;
-    }
-    .badge {
-      display: inline-block;
-      padding: 2px 8px;
-      border-radius: 999px;
-      font-size: 0.76rem;
-      background: rgba(56, 189, 248, .16);
-      color: #7dd3fc;
     }
     .muted { color: var(--muted); }
   </style>
@@ -133,69 +151,75 @@
           Video Seç
           <input id="videoInput" type="file" accept="video/*" />
         </label>
-
         <div class="readout-group">
           <div class="readout-box">
-            <div class="readout-label">Video Zamanı</div>
-            <div id="videoTime" class="readout">00:00.000</div>
+            <div class="readout-label">Zaman (ms)</div>
+            <div id="timeReadout" class="readout">00:00.000</div>
           </div>
           <div class="readout-box">
-            <div class="readout-label">Kronometre</div>
-            <div id="clockTime" class="readout">00:00.000</div>
+            <div class="readout-label">Tahmini Kare</div>
+            <div id="frameReadout" class="readout">#0</div>
           </div>
         </div>
       </div>
 
-      <div class="row">
+      <div class="stage" style="margin-top:10px;">
         <video id="video" controls playsinline preload="metadata"></video>
+        <div id="overlayTicks" class="overlay-ticks" style="display:none;"></div>
+        <div id="overlayHud" class="overlay-hud">00:00.000 | Kare 0</div>
+      </div>
+
+      <div class="ruler-wrap">
+        <canvas id="rulerCanvas" class="ruler" height="68"></canvas>
+        <div class="row between" style="margin-top:6px; font-size:0.8rem;" class="muted">
+          <span>Cetvele dokun/sürükle ile milisaniye bazlı gezin</span>
+          <span id="rulerScaleInfo">Ölçek: 1 sn / pencere</span>
+        </div>
       </div>
 
       <div class="row">
-        <span class="muted">Mod:</span>
-        <button id="modeVideoBtn" type="button" class="seg-btn active">Video Senkron</button>
-        <button id="modeClockBtn" type="button" class="seg-btn">Bağımsız Kronometre</button>
+        <button id="prevFrameBtn" type="button" disabled>-1 Kare</button>
+        <button id="nextFrameBtn" type="button" disabled>+1 Kare</button>
+        <button id="toggleGridBtn" type="button">Izgara: Kapalı</button>
 
-        <span class="muted" style="margin-left:auto;">Hız:</span>
-        <select id="speedSelect">
-          <option value="0.25">0.25x</option>
-          <option value="0.5">0.5x</option>
-          <option value="1" selected>1x</option>
-          <option value="1.5">1.5x</option>
-          <option value="2">2x</option>
+        <span class="muted">FPS:</span>
+        <select id="fpsSelect">
+          <option value="30">30 fps</option>
+          <option value="60" selected>60 fps</option>
+          <option value="120">120 fps</option>
+          <option value="240">240 fps</option>
+        </select>
+
+        <span class="muted">Cetvel Penceresi:</span>
+        <select id="windowSelect">
+          <option value="0.5">0.5 sn (salise odaklı)</option>
+          <option value="1" selected>1.0 sn</option>
+          <option value="2">2.0 sn</option>
+          <option value="5">5.0 sn</option>
         </select>
       </div>
 
-      <div class="row" aria-label="Hazır etiketler">
-        <span class="muted">Etiket:</span>
-        <button type="button" class="tag-btn active" data-tag="Çıkış">Çıkış</button>
-        <button type="button" class="tag-btn" data-tag="Dönüş">Dönüş</button>
-        <button type="button" class="tag-btn" data-tag="Tempo/Kulaç">Tempo/Kulaç</button>
-        <button type="button" class="tag-btn" data-tag="Finiş">Finiş</button>
-        <input id="customTagInput" type="text" placeholder="Özel etiket yaz..." />
-      </div>
-
       <div class="row">
+        <input id="tagInput" type="text" placeholder="Etiket (örn. Çıkış, Dönüş, Finiş)" style="background:var(--card-2);border:1px solid rgba(255,255,255,.15);border-radius:12px;padding:10px 12px;color:#fff;flex:1;min-width:180px;" />
         <button id="actionBtn" type="button" class="btn-go" disabled>Aksiyon Başlat</button>
         <button id="gapBtn" type="button" class="btn-gap" disabled>Ara Süre Kaydet</button>
-        <button id="clockToggleBtn" type="button" style="display:none;">Sayacı Başlat</button>
         <button id="exportBtn" type="button" disabled>CSV İndir</button>
         <button id="clearBtn" type="button" disabled>Temizle</button>
       </div>
-
-      <div id="status" class="muted" style="margin-top:8px;">Durum: Video bekleniyor (Bağımsız modda videosuz da ölçebilirsin)</div>
+      <div id="status" class="muted" style="margin-top:8px;">Durum: Video bekleniyor</div>
     </section>
 
-    <section class="card table-wrap">
+    <section class="card">
       <table>
         <thead>
           <tr>
             <th>#</th>
-            <th>Mod</th>
             <th>Etiket</th>
             <th>Tür</th>
             <th>Başlangıç</th>
             <th>Bitiş</th>
             <th>Süre</th>
+            <th>Kare Farkı</th>
           </tr>
         </thead>
         <tbody id="logBody">
@@ -208,35 +232,37 @@
   <script>
     const video = document.getElementById("video");
     const videoInput = document.getElementById("videoInput");
-    const videoTimeEl = document.getElementById("videoTime");
-    const clockTimeEl = document.getElementById("clockTime");
-    const modeVideoBtn = document.getElementById("modeVideoBtn");
-    const modeClockBtn = document.getElementById("modeClockBtn");
-    const speedSelect = document.getElementById("speedSelect");
-    const customTagInput = document.getElementById("customTagInput");
+    const rulerCanvas = document.getElementById("rulerCanvas");
+    const ctx = rulerCanvas.getContext("2d");
+    const timeReadout = document.getElementById("timeReadout");
+    const frameReadout = document.getElementById("frameReadout");
+    const overlayHud = document.getElementById("overlayHud");
+    const overlayTicks = document.getElementById("overlayTicks");
+    const prevFrameBtn = document.getElementById("prevFrameBtn");
+    const nextFrameBtn = document.getElementById("nextFrameBtn");
+    const toggleGridBtn = document.getElementById("toggleGridBtn");
+    const fpsSelect = document.getElementById("fpsSelect");
+    const windowSelect = document.getElementById("windowSelect");
+    const tagInput = document.getElementById("tagInput");
     const actionBtn = document.getElementById("actionBtn");
     const gapBtn = document.getElementById("gapBtn");
-    const clockToggleBtn = document.getElementById("clockToggleBtn");
     const exportBtn = document.getElementById("exportBtn");
     const clearBtn = document.getElementById("clearBtn");
     const statusEl = document.getElementById("status");
     const logBody = document.getElementById("logBody");
-    const tagButtons = Array.from(document.querySelectorAll(".tag-btn"));
+    const rulerScaleInfo = document.getElementById("rulerScaleInfo");
 
-    let mode = "video"; // "video" | "clock"
     let videoLoaded = false;
-    let selectedTag = "Çıkış";
-
-    // Bağımsız kronometre durumu (saniye cinsinden)
-    let clockRunning = false;
-    let clockBaseSec = 0;
-    let clockStartPerf = 0;
-
-    // Aksiyon / ara süre durumu
+    let gridOn = false;
+    let draggingRuler = false;
     let activeActionStart = null;
     let activeActionTag = null;
     let lastEndTime = null;
     let records = [];
+    let reportedMediaTime = null;
+
+    function getFps() { return Number(fpsSelect.value) || 60; }
+    function getWindowSec() { return Number(windowSelect.value) || 1; }
 
     function fmt(sec) {
       const msTotal = Math.max(0, Math.round(sec * 1000));
@@ -244,119 +270,176 @@
       const totalSec = Math.floor(msTotal / 1000);
       const s = totalSec % 60;
       const m = Math.floor(totalSec / 60);
-      return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}.${String(ms).padStart(3, "0")}`;
+      return `${String(m).padStart(2,"0")}:${String(s).padStart(2,"0")}.${String(ms).padStart(3,"0")}`;
     }
 
-    function getClockSec() {
-      return clockRunning ? clockBaseSec + (performance.now() - clockStartPerf) / 1000 : clockBaseSec;
+    function currentSec() {
+      return video.currentTime || 0;
     }
 
-    function getCurrentTimeSec() {
-      return mode === "video" ? (video.currentTime || 0) : getClockSec();
+    function currentFrame() {
+      return Math.round(currentSec() * getFps());
     }
 
-    function getActiveTag() {
-      const custom = customTagInput.value.trim();
-      return custom || selectedTag || "Aksiyon";
+    function resizeCanvas() {
+      const rect = rulerCanvas.getBoundingClientRect();
+      const dpr = window.devicePixelRatio || 1;
+      rulerCanvas.width = Math.max(1, Math.floor(rect.width * dpr));
+      rulerCanvas.height = Math.max(1, Math.floor(68 * dpr));
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     }
 
-    function syncControls() {
-      const isVideo = mode === "video";
-      modeVideoBtn.classList.toggle("active", isVideo);
-      modeClockBtn.classList.toggle("active", !isVideo);
-      clockToggleBtn.style.display = isVideo ? "none" : "inline-block";
+    function drawRuler() {
+      resizeCanvas();
+      const w = rulerCanvas.getBoundingClientRect().width;
+      const h = 68;
+      const win = getWindowSec();
+      const t = currentSec();
+      const startT = t - win / 2;
+      const endT = t + win / 2;
 
-      actionBtn.disabled = isVideo ? !videoLoaded : false;
-      clearBtn.disabled = records.length === 0 && activeActionStart === null && clockBaseSec === 0;
-      exportBtn.disabled = records.length === 0;
-    }
+      ctx.clearRect(0, 0, w, h);
+      ctx.fillStyle = "#0b1220";
+      ctx.fillRect(0, 0, w, h);
 
-    function setMode(nextMode) {
-      if (activeActionStart !== null) {
-        statusEl.textContent = "Durum: Mod değiştirmeden önce aktif aksiyonu bitir.";
-        return;
+      // 10 ms (0.01 sn) ince çizgiler, 100 ms orta çizgiler, 1 sn ana çizgiler
+      const step = win <= 1 ? 0.02 : 0.05;
+      const firstTick = Math.floor(startT / step) * step;
+
+      ctx.font = "10px monospace";
+      ctx.textAlign = "center";
+
+      for (let xT = firstTick; xT <= endT + step; xT += step) {
+        if (xT < 0) continue;
+        if (video.duration && xT > video.duration) break;
+
+        const px = ((xT - startT) / win) * w;
+        const msMod1000 = Math.round(xT * 1000) % 1000;
+        const isSec = Math.abs(msMod1000) < 12;
+        const isDeci = Math.abs(msMod1000 % 100) < 12;
+
+        ctx.strokeStyle = isSec ? "#38bdf8" : isDeci ? "#94a3b8" : "rgba(148,163,184,0.35)";
+        ctx.lineWidth = isSec ? 2 : isDeci ? 1.2 : 1;
+        const tickH = isSec ? 34 : isDeci ? 22 : 12;
+
+        ctx.beginPath();
+        ctx.moveTo(px, h);
+        ctx.lineTo(px, h - tickH);
+        ctx.stroke();
+
+        if (isSec || (win <= 1 && isDeci)) {
+          ctx.fillStyle = isSec ? "#e0f2fe" : "#94a3b8";
+          ctx.fillText(fmt(xT), px, 14);
+        }
       }
-      mode = nextMode;
-      lastEndTime = null;
-      gapBtn.disabled = true;
-      syncControls();
-      statusEl.textContent = mode === "video"
-        ? "Durum: Video Senkron modu aktif."
-        : "Durum: Bağımsız Kronometre modu aktif (video duraklatılsa da sayar).";
+
+      // Merkez oynatma çizgisi
+      ctx.strokeStyle = "#ef4444";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(w / 2, 0);
+      ctx.lineTo(w / 2, h);
+      ctx.stroke();
+
+      rulerScaleInfo.textContent = `Ölçek: ${win} sn pencere | ${getFps()} fps`;
     }
 
-    modeVideoBtn.addEventListener("click", () => setMode("video"));
-    modeClockBtn.addEventListener("click", () => setMode("clock"));
-
-    tagButtons.forEach((btn) => {
-      btn.addEventListener("click", () => {
-        tagButtons.forEach((b) => b.classList.remove("active"));
-        btn.classList.add("active");
-        selectedTag = btn.dataset.tag;
-        customTagInput.value = "";
-      });
-    });
-
-    customTagInput.addEventListener("input", () => {
-      if (customTagInput.value.trim()) {
-        tagButtons.forEach((b) => b.classList.remove("active"));
-      } else {
-        const match = tagButtons.find((b) => b.dataset.tag === selectedTag);
-        if (match) match.classList.add("active");
-      }
-    });
-
-    clockToggleBtn.addEventListener("click", () => {
-      if (!clockRunning) {
-        clockStartPerf = performance.now();
-        clockRunning = true;
-        clockToggleBtn.textContent = "Sayacı Durdur";
-      } else {
-        clockBaseSec = getClockSec();
-        clockRunning = false;
-        clockToggleBtn.textContent = "Sayacı Devam Ettir";
-      }
-      syncControls();
-    });
-
-    function tick() {
-      videoTimeEl.textContent = fmt(video.currentTime || 0);
-      clockTimeEl.textContent = fmt(getClockSec());
-      requestAnimationFrame(tick);
+    function updateHud() {
+      const t = currentSec();
+      const f = currentFrame();
+      const formatted = fmt(t);
+      timeReadout.textContent = formatted;
+      frameReadout.textContent = `#${f}`;
+      const srcTag = reportedMediaTime !== null ? "rvfc" : "seek";
+      overlayHud.textContent = `${formatted} | Kare ${f} (${srcTag})`;
+      drawRuler();
     }
-    requestAnimationFrame(tick);
+
+    function seekTo(sec) {
+      if (!videoLoaded) return;
+      const clamped = Math.max(0, Math.min(video.duration || sec, sec));
+      video.pause();
+      video.currentTime = clamped;
+      updateHud();
+    }
+
+    function stepFrame(delta) {
+      seekTo(currentSec() + delta / getFps());
+    }
+
+    if (typeof video.requestVideoFrameCallback === "function") {
+      const onFrame = (_now, metadata) => {
+        reportedMediaTime = metadata.mediaTime;
+        updateHud();
+        video.requestVideoFrameCallback(onFrame);
+      };
+      video.requestVideoFrameCallback(onFrame);
+    }
+
+    function seekFromRulerClientX(clientX) {
+      if (!videoLoaded) return;
+      const rect = rulerCanvas.getBoundingClientRect();
+      const ratio = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
+      const win = getWindowSec();
+      const target = currentSec() + (ratio - 0.5) * win;
+      seekTo(target);
+    }
+
+    rulerCanvas.addEventListener("pointerdown", (e) => {
+      draggingRuler = true;
+      rulerCanvas.setPointerCapture(e.pointerId);
+      seekFromRulerClientX(e.clientX);
+    });
+    rulerCanvas.addEventListener("pointermove", (e) => {
+      if (!draggingRuler) return;
+      seekFromRulerClientX(e.clientX);
+    });
+    rulerCanvas.addEventListener("pointerup", () => { draggingRuler = false; });
+
+    prevFrameBtn.addEventListener("click", () => stepFrame(-1));
+    nextFrameBtn.addEventListener("click", () => stepFrame(1));
+    fpsSelect.addEventListener("change", updateHud);
+    windowSelect.addEventListener("change", updateHud);
+
+    toggleGridBtn.addEventListener("click", () => {
+      gridOn = !gridOn;
+      overlayTicks.style.display = gridOn ? "block" : "none";
+      toggleGridBtn.textContent = `Izgara: ${gridOn ? "Açık" : "Kapalı"}`;
+    });
 
     videoInput.addEventListener("change", (e) => {
       const file = e.target.files?.[0];
       if (!file) return;
       video.src = URL.createObjectURL(file);
-      video.playbackRate = Number(speedSelect.value);
       videoLoaded = true;
+      reportedMediaTime = null;
+      prevFrameBtn.disabled = false;
+      nextFrameBtn.disabled = false;
+      actionBtn.disabled = false;
+      clearBtn.disabled = false;
       activeActionStart = null;
       lastEndTime = null;
       gapBtn.disabled = true;
-      syncControls();
       statusEl.textContent = `Durum: ${file.name} yüklendi`;
+      updateHud();
     });
 
-    speedSelect.addEventListener("change", () => {
-      video.playbackRate = Number(speedSelect.value);
-    });
+    video.addEventListener("timeupdate", updateHud);
+    video.addEventListener("loadedmetadata", updateHud);
 
     actionBtn.addEventListener("click", () => {
-      const t = getCurrentTimeSec();
-      const tag = getActiveTag();
-      const modeLabel = mode === "video" ? "Video" : "Kronometre";
-
+      const t = currentSec();
+      const f = currentFrame();
+      const tag = tagInput.value.trim() || "Aksiyon";
       if (activeActionStart === null) {
         if (lastEndTime !== null && t > lastEndTime) {
           records.push({
-            mode: modeLabel,
             tag: `${activeActionTag || tag} Sonrası`,
             type: "Aksiyonlar Arası",
             start: lastEndTime,
             end: t,
-            duration: t - lastEndTime
+            duration: t - lastEndTime,
+            frameDelta: Math.round((t - lastEndTime) * getFps())
           });
         }
         activeActionStart = t;
@@ -364,16 +447,16 @@
         actionBtn.textContent = "Aksiyon Bitir";
         actionBtn.className = "btn-stop";
         gapBtn.disabled = true;
-        statusEl.textContent = `Durum: [${tag}] ${fmt(t)} anında başladı`;
+        statusEl.textContent = `Durum: [${tag}] ${fmt(t)} (Kare ${f}) başladı`;
       } else {
         const dur = Math.max(0, t - activeActionStart);
         records.push({
-          mode: modeLabel,
           tag: activeActionTag || tag,
           type: "Aksiyon",
           start: activeActionStart,
           end: t,
-          duration: dur
+          duration: dur,
+          frameDelta: Math.round(dur * getFps())
         });
         lastEndTime = t;
         activeActionStart = null;
@@ -381,26 +464,26 @@
         actionBtn.textContent = "Aksiyon Başlat";
         actionBtn.className = "btn-go";
         gapBtn.disabled = false;
+        exportBtn.disabled = false;
         statusEl.textContent = `Durum: [${tag}] bitti (${fmt(dur)})`;
       }
-      syncControls();
       render();
     });
 
     gapBtn.addEventListener("click", () => {
-      const t = getCurrentTimeSec();
+      const t = currentSec();
       const start = lastEndTime ?? t;
       const dur = Math.max(0, t - start);
       records.push({
-        mode: mode === "video" ? "Video" : "Kronometre",
-        tag: getActiveTag(),
+        tag: tagInput.value.trim() || "Ara Süre",
         type: "Ara Süre",
         start,
         end: t,
-        duration: dur
+        duration: dur,
+        frameDelta: Math.round(dur * getFps())
       });
       lastEndTime = t;
-      syncControls();
+      exportBtn.disabled = false;
       render();
     });
 
@@ -412,28 +495,26 @@
       logBody.innerHTML = records.map((r, i) => `
         <tr>
           <td>${i + 1}</td>
-          <td>${r.mode}</td>
-          <td><span class="badge">${r.tag}</span></td>
+          <td>${r.tag}</td>
           <td>${r.type}</td>
           <td>${fmt(r.start)}</td>
           <td>${fmt(r.end)}</td>
           <td><strong>${fmt(r.duration)}</strong></td>
+          <td>${r.frameDelta} kare</td>
         </tr>
       `).join("");
     }
 
     exportBtn.addEventListener("click", () => {
-      const lines = ["No,Mod,Etiket,Tur,Baslangic_sn,Bitis_sn,Sure_sn"];
+      const lines = ["No,Etiket,Tur,Baslangic_sn,Bitis_sn,Sure_sn,Kare_Farki"];
       records.forEach((r, i) => {
-        lines.push(
-          `${i + 1},"${r.mode}","${r.tag}","${r.type}",${r.start.toFixed(3)},${r.end.toFixed(3)},${r.duration.toFixed(3)}`
-        );
+        lines.push(`${i+1},"${r.tag}","${r.type}",${r.start.toFixed(3)},${r.end.toFixed(3)},${r.duration.toFixed(3)},${r.frameDelta}`);
       });
       const blob = new Blob(["\uFEFF" + lines.join("\n")], { type: "text/csv;charset=utf-8;" });
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = "video_kronometre_analiz.csv";
+      a.download = "video_cetvel_analiz.csv";
       a.click();
       URL.revokeObjectURL(url);
     });
@@ -443,18 +524,15 @@
       activeActionStart = null;
       activeActionTag = null;
       lastEndTime = null;
-      clockRunning = false;
-      clockBaseSec = 0;
-      clockToggleBtn.textContent = "Sayacı Başlat";
       actionBtn.textContent = "Aksiyon Başlat";
       actionBtn.className = "btn-go";
       gapBtn.disabled = true;
-      statusEl.textContent = "Durum: Kayıtlar temizlendi";
-      syncControls();
+      exportBtn.disabled = true;
       render();
     });
 
-    syncControls();
+    window.addEventListener("resize", drawRuler);
+    drawRuler();
   </script>
 </body>
 </html>
