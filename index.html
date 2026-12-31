@@ -1,211 +1,460 @@
 <!DOCTYPE html>
 <html lang="tr">
 <head>
-<meta charset="UTF-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<meta name="theme-color" content="#0f172a" />
-<title>Kronometre</title>
-<style>
-:root {
---bg: #0f172a;
---card: #1e293b;
---text: #f8fafc;
---muted: #94a3b8;
---accent: #38bdf8;
---start: #22c55e;
---stop: #ef4444;
---lap: #334155;
---best: #4ade80;
---worst: #f87171;
-}
-* { box-sizing: border-box; }
-body {
-margin: 0;
-font-family: system-ui, -apple-system, sans-serif;
-background: var(--bg);
-color: var(--text);
-min-height: 100dvh;
-display: flex;
-justify-content: center;
-padding: 20px;
-}
-.app {
-width: 100%;
-max-width: 460px;
-display: flex;
-flex-direction: column;
-gap: 18px;
-}
-.display-card {
-background: var(--card);
-border-radius: 24px;
-padding: 36px 20px;
-text-align: center;
-box-shadow: 0 12px 30px rgba(0,0,0,.25);
-}
-.time {
-font-variant-numeric: tabular-nums;
-font-size: clamp(2.6rem, 11vw, 4rem);
-font-weight: 700;
-letter-spacing: 1px;
-}
-.controls {
-display: grid;
-grid-template-columns: 1fr 1fr 1fr;
-gap: 12px;
-}
-button {
-border: 0;
-border-radius: 16px;
-padding: 16px 12px;
-font-size: 1rem;
-font-weight: 600;
-color: var(--text);
-cursor: pointer;
-}
-button:disabled { opacity: .45; cursor: not-allowed; }
-.btn-start { background: var(--start); color: #052e16; }
-.btn-stop { background: var(--stop); }
-.btn-lap { background: var(--lap); }
-.btn-reset { background: #475569; }
-.laps {
-background: var(--card);
-border-radius: 20px;
-padding: 12px 16px;
-max-height: 50dvh;
-overflow-y: auto;
-}
-.lap-row {
-display: flex;
-justify-content: space-between;
-padding: 12px 4px;
-border-bottom: 1px solid rgba(255,255,255,.08);
-font-variant-numeric: tabular-nums;
-}
-.lap-row:last-child { border-bottom: 0; }
-.best { color: var(--best); font-weight: 600; }
-.worst { color: var(--worst); font-weight: 600; }
-</style>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Video Kronometre & Analiz</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --card-2: #0f172a;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --go: #22c55e;
+      --stop: #ef4444;
+      --gap: #f59e0b;
+      --tag: #334155;
+      --tag-active: #0284c7;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 16px;
+    }
+    .app {
+      max-width: 780px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .card {
+      background: var(--card);
+      border-radius: 18px;
+      padding: 14px;
+      box-shadow: 0 10px 25px rgba(0,0,0,.22);
+    }
+    video {
+      width: 100%;
+      max-height: 52dvh;
+      border-radius: 12px;
+      background: #000;
+    }
+    .row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      margin-top: 10px;
+    }
+    .between { justify-content: space-between; }
+    .readout-group {
+      display: flex;
+      gap: 16px;
+      flex-wrap: wrap;
+      font-variant-numeric: tabular-nums;
+    }
+    .readout-box {
+      background: var(--card-2);
+      padding: 8px 12px;
+      border-radius: 12px;
+    }
+    .readout-label {
+      font-size: 0.72rem;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: .04em;
+    }
+    .readout {
+      font-size: 1.25rem;
+      font-weight: 700;
+    }
+    button, select, input[type="text"], label.file-btn {
+      border: 0;
+      border-radius: 12px;
+      padding: 10px 14px;
+      font-size: 0.92rem;
+      font-weight: 600;
+      cursor: pointer;
+      color: #fff;
+      background: #334155;
+      touch-action: manipulation;
+    }
+    input[type="text"] {
+      background: var(--card-2);
+      border: 1px solid rgba(255,255,255,.14);
+      cursor: text;
+      min-width: 170px;
+      flex: 1;
+    }
+    label.file-btn { background: var(--accent); color: #082f49; }
+    input[type="file"] { display: none; }
+    .tag-btn { background: var(--tag); padding: 8px 12px; font-size: 0.85rem; }
+    .tag-btn.active { background: var(--tag-active); outline: 2px solid #7dd3fc; }
+    .btn-go { background: var(--go); color: #052e16; }
+    .btn-stop { background: var(--stop); }
+    .btn-gap { background: var(--gap); color: #1c1917; }
+    .seg-btn.active { background: var(--accent); color: #082f49; }
+    button:disabled { opacity: .45; cursor: not-allowed; }
+    .table-wrap { overflow-x: auto; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-variant-numeric: tabular-nums;
+      font-size: 0.88rem;
+    }
+    th, td {
+      padding: 9px 6px;
+      border-bottom: 1px solid rgba(255,255,255,.08);
+      text-align: left;
+      white-space: nowrap;
+    }
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 0.76rem;
+      background: rgba(56, 189, 248, .16);
+      color: #7dd3fc;
+    }
+    .muted { color: var(--muted); }
+  </style>
 </head>
 <body>
-<main class="app">
-<section class="display-card">
-<div id="display" class="time">00:00.00</div>
-</section>
+  <main class="app">
+    <section class="card">
+      <div class="row between" style="margin-top:0;">
+        <label class="file-btn">
+          Video Seç
+          <input id="videoInput" type="file" accept="video/*" />
+        </label>
 
-<section class="controls">
-<button id="startBtn" class="btn-start">Başlat</button>
-<button id="lapBtn" class="btn-lap" disabled>Tur</button>
-<button id="resetBtn" class="btn-reset" disabled>Sıfırla</button>
-</section>
+        <div class="readout-group">
+          <div class="readout-box">
+            <div class="readout-label">Video Zamanı</div>
+            <div id="videoTime" class="readout">00:00.000</div>
+          </div>
+          <div class="readout-box">
+            <div class="readout-label">Kronometre</div>
+            <div id="clockTime" class="readout">00:00.000</div>
+          </div>
+        </div>
+      </div>
 
-<section id="laps" class="laps" aria-label="Tur kayıtları"></section>
-</main>
+      <div class="row">
+        <video id="video" controls playsinline preload="metadata"></video>
+      </div>
 
-<script>
-const STORAGE_KEY = "stopwatch_laps_v1";
-let running = false;
-let startTime = 0;
-let elapsed = 0;
-let lastLapTotal = 0;
-let rafId = null;
-let laps = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
+      <div class="row">
+        <span class="muted">Mod:</span>
+        <button id="modeVideoBtn" type="button" class="seg-btn active">Video Senkron</button>
+        <button id="modeClockBtn" type="button" class="seg-btn">Bağımsız Kronometre</button>
 
-const displayEl = document.getElementById("display");
-const startBtn = document.getElementById("startBtn");
-const lapBtn = document.getElementById("lapBtn");
-const resetBtn = document.getElementById("resetBtn");
-const lapsEl = document.getElementById("laps");
+        <span class="muted" style="margin-left:auto;">Hız:</span>
+        <select id="speedSelect">
+          <option value="0.25">0.25x</option>
+          <option value="0.5">0.5x</option>
+          <option value="1" selected>1x</option>
+          <option value="1.5">1.5x</option>
+          <option value="2">2x</option>
+        </select>
+      </div>
 
-function formatMs(ms) {
-const totalCentis = Math.floor(ms / 10);
-const centis = totalCentis % 100;
-const totalSec = Math.floor(totalCentis / 100);
-const secs = totalSec % 60;
-const mins = Math.floor(totalSec / 60);
-return ${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}.${String(centis).padStart(2, "0")}`;
-}
+      <div class="row" aria-label="Hazır etiketler">
+        <span class="muted">Etiket:</span>
+        <button type="button" class="tag-btn active" data-tag="Çıkış">Çıkış</button>
+        <button type="button" class="tag-btn" data-tag="Dönüş">Dönüş</button>
+        <button type="button" class="tag-btn" data-tag="Tempo/Kulaç">Tempo/Kulaç</button>
+        <button type="button" class="tag-btn" data-tag="Finiş">Finiş</button>
+        <input id="customTagInput" type="text" placeholder="Özel etiket yaz..." />
+      </div>
 
-function currentElapsed() {
-return running ? elapsed + (performance.now() - startTime) : elapsed;
-}
+      <div class="row">
+        <button id="actionBtn" type="button" class="btn-go" disabled>Aksiyon Başlat</button>
+        <button id="gapBtn" type="button" class="btn-gap" disabled>Ara Süre Kaydet</button>
+        <button id="clockToggleBtn" type="button" style="display:none;">Sayacı Başlat</button>
+        <button id="exportBtn" type="button" disabled>CSV İndir</button>
+        <button id="clearBtn" type="button" disabled>Temizle</button>
+      </div>
 
-function renderLaps() {
-if (!laps.length) {
-lapsEl.innerHTML = '<div class="lap-row" style="color:var(--muted)">Henüz tur kaydı yok</div>';
-return;
-}
-const durations = laps.map(l => l.split);
-const minVal = laps.length >= 2 ? Math.min(...durations) : null;
-const maxVal = laps.length >= 2 ? Math.max(...durations) : null;
+      <div id="status" class="muted" style="margin-top:8px;">Durum: Video bekleniyor (Bağımsız modda videosuz da ölçebilirsin)</div>
+    </section>
 
-lapsEl.innerHTML = laps
-.slice()
-.reverse()
-.map((lap) => {
-let cls = "";
-if (minVal !== null && lap.split === minVal) cls = "best";
-else if (maxVal !== null && lap.split === maxVal) cls = "worst";
-return &lt;div class="lap-row"&gt; &lt;span&gt;Tur${lap.index}</span>
-<span class="{formatMs(lap.split)}</span>
-<span>${formatMs(lap.total)}</span>
-</div>`;
-})
-.join("");
-}
+    <section class="card table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Mod</th>
+            <th>Etiket</th>
+            <th>Tür</th>
+            <th>Başlangıç</th>
+            <th>Bitiş</th>
+            <th>Süre</th>
+          </tr>
+        </thead>
+        <tbody id="logBody">
+          <tr><td colspan="7" class="muted">Henüz kayıt yok</td></tr>
+        </tbody>
+      </table>
+    </section>
+  </main>
 
-function tick() {
-displayEl.textContent = formatMs(currentElapsed());
-if (running) rafId = requestAnimationFrame(tick);
-}
+  <script>
+    const video = document.getElementById("video");
+    const videoInput = document.getElementById("videoInput");
+    const videoTimeEl = document.getElementById("videoTime");
+    const clockTimeEl = document.getElementById("clockTime");
+    const modeVideoBtn = document.getElementById("modeVideoBtn");
+    const modeClockBtn = document.getElementById("modeClockBtn");
+    const speedSelect = document.getElementById("speedSelect");
+    const customTagInput = document.getElementById("customTagInput");
+    const actionBtn = document.getElementById("actionBtn");
+    const gapBtn = document.getElementById("gapBtn");
+    const clockToggleBtn = document.getElementById("clockToggleBtn");
+    const exportBtn = document.getElementById("exportBtn");
+    const clearBtn = document.getElementById("clearBtn");
+    const statusEl = document.getElementById("status");
+    const logBody = document.getElementById("logBody");
+    const tagButtons = Array.from(document.querySelectorAll(".tag-btn"));
 
-startBtn.addEventListener("click", () => {
-if (!running) {
-running = true;
-startTime = performance.now();
-startBtn.textContent = "Durdur";
-startBtn.className = "btn-stop";
-lapBtn.disabled = false;
-resetBtn.disabled = true;
-tick();
-} else {
-elapsed = currentElapsed();
-running = false;
-cancelAnimationFrame(rafId);
-startBtn.textContent = "Devam";
-startBtn.className = "btn-start";
-lapBtn.disabled = true;
-resetBtn.disabled = elapsed === 0;
-displayEl.textContent = formatMs(elapsed);
-}
-});
+    let mode = "video"; // "video" | "clock"
+    let videoLoaded = false;
+    let selectedTag = "Çıkış";
 
-lapBtn.addEventListener("click", () => {
-if (!running) return;
-const total = currentElapsed();
-const split = total - lastLapTotal;
-lastLapTotal = total;
-laps.push({ index: laps.length + 1, split, total });
-localStorage.setItem(STORAGE_KEY, JSON.stringify(laps));
-renderLaps();
-});
+    // Bağımsız kronometre durumu (saniye cinsinden)
+    let clockRunning = false;
+    let clockBaseSec = 0;
+    let clockStartPerf = 0;
 
-resetBtn.addEventListener("click", () => {
-running = false;
-cancelAnimationFrame(rafId);
-elapsed = 0;
-lastLapTotal = 0;
-laps = [];
-localStorage.removeItem(STORAGE_KEY);
-displayEl.textContent = "00:00.00";
-startBtn.textContent = "Başlat";
-startBtn.className = "btn-start";
-lapBtn.disabled = true;
-resetBtn.disabled = true;
-renderLaps();
-});
+    // Aksiyon / ara süre durumu
+    let activeActionStart = null;
+    let activeActionTag = null;
+    let lastEndTime = null;
+    let records = [];
 
-renderLaps();
-</script>
+    function fmt(sec) {
+      const msTotal = Math.max(0, Math.round(sec * 1000));
+      const ms = msTotal % 1000;
+      const totalSec = Math.floor(msTotal / 1000);
+      const s = totalSec % 60;
+      const m = Math.floor(totalSec / 60);
+      return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}.${String(ms).padStart(3, "0")}`;
+    }
+
+    function getClockSec() {
+      return clockRunning ? clockBaseSec + (performance.now() - clockStartPerf) / 1000 : clockBaseSec;
+    }
+
+    function getCurrentTimeSec() {
+      return mode === "video" ? (video.currentTime || 0) : getClockSec();
+    }
+
+    function getActiveTag() {
+      const custom = customTagInput.value.trim();
+      return custom || selectedTag || "Aksiyon";
+    }
+
+    function syncControls() {
+      const isVideo = mode === "video";
+      modeVideoBtn.classList.toggle("active", isVideo);
+      modeClockBtn.classList.toggle("active", !isVideo);
+      clockToggleBtn.style.display = isVideo ? "none" : "inline-block";
+
+      actionBtn.disabled = isVideo ? !videoLoaded : false;
+      clearBtn.disabled = records.length === 0 && activeActionStart === null && clockBaseSec === 0;
+      exportBtn.disabled = records.length === 0;
+    }
+
+    function setMode(nextMode) {
+      if (activeActionStart !== null) {
+        statusEl.textContent = "Durum: Mod değiştirmeden önce aktif aksiyonu bitir.";
+        return;
+      }
+      mode = nextMode;
+      lastEndTime = null;
+      gapBtn.disabled = true;
+      syncControls();
+      statusEl.textContent = mode === "video"
+        ? "Durum: Video Senkron modu aktif."
+        : "Durum: Bağımsız Kronometre modu aktif (video duraklatılsa da sayar).";
+    }
+
+    modeVideoBtn.addEventListener("click", () => setMode("video"));
+    modeClockBtn.addEventListener("click", () => setMode("clock"));
+
+    tagButtons.forEach((btn) => {
+      btn.addEventListener("click", () => {
+        tagButtons.forEach((b) => b.classList.remove("active"));
+        btn.classList.add("active");
+        selectedTag = btn.dataset.tag;
+        customTagInput.value = "";
+      });
+    });
+
+    customTagInput.addEventListener("input", () => {
+      if (customTagInput.value.trim()) {
+        tagButtons.forEach((b) => b.classList.remove("active"));
+      } else {
+        const match = tagButtons.find((b) => b.dataset.tag === selectedTag);
+        if (match) match.classList.add("active");
+      }
+    });
+
+    clockToggleBtn.addEventListener("click", () => {
+      if (!clockRunning) {
+        clockStartPerf = performance.now();
+        clockRunning = true;
+        clockToggleBtn.textContent = "Sayacı Durdur";
+      } else {
+        clockBaseSec = getClockSec();
+        clockRunning = false;
+        clockToggleBtn.textContent = "Sayacı Devam Ettir";
+      }
+      syncControls();
+    });
+
+    function tick() {
+      videoTimeEl.textContent = fmt(video.currentTime || 0);
+      clockTimeEl.textContent = fmt(getClockSec());
+      requestAnimationFrame(tick);
+    }
+    requestAnimationFrame(tick);
+
+    videoInput.addEventListener("change", (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      video.src = URL.createObjectURL(file);
+      video.playbackRate = Number(speedSelect.value);
+      videoLoaded = true;
+      activeActionStart = null;
+      lastEndTime = null;
+      gapBtn.disabled = true;
+      syncControls();
+      statusEl.textContent = `Durum: ${file.name} yüklendi`;
+    });
+
+    speedSelect.addEventListener("change", () => {
+      video.playbackRate = Number(speedSelect.value);
+    });
+
+    actionBtn.addEventListener("click", () => {
+      const t = getCurrentTimeSec();
+      const tag = getActiveTag();
+      const modeLabel = mode === "video" ? "Video" : "Kronometre";
+
+      if (activeActionStart === null) {
+        if (lastEndTime !== null && t > lastEndTime) {
+          records.push({
+            mode: modeLabel,
+            tag: `${activeActionTag || tag} Sonrası`,
+            type: "Aksiyonlar Arası",
+            start: lastEndTime,
+            end: t,
+            duration: t - lastEndTime
+          });
+        }
+        activeActionStart = t;
+        activeActionTag = tag;
+        actionBtn.textContent = "Aksiyon Bitir";
+        actionBtn.className = "btn-stop";
+        gapBtn.disabled = true;
+        statusEl.textContent = `Durum: [${tag}] ${fmt(t)} anında başladı`;
+      } else {
+        const dur = Math.max(0, t - activeActionStart);
+        records.push({
+          mode: modeLabel,
+          tag: activeActionTag || tag,
+          type: "Aksiyon",
+          start: activeActionStart,
+          end: t,
+          duration: dur
+        });
+        lastEndTime = t;
+        activeActionStart = null;
+        activeActionTag = null;
+        actionBtn.textContent = "Aksiyon Başlat";
+        actionBtn.className = "btn-go";
+        gapBtn.disabled = false;
+        statusEl.textContent = `Durum: [${tag}] bitti (${fmt(dur)})`;
+      }
+      syncControls();
+      render();
+    });
+
+    gapBtn.addEventListener("click", () => {
+      const t = getCurrentTimeSec();
+      const start = lastEndTime ?? t;
+      const dur = Math.max(0, t - start);
+      records.push({
+        mode: mode === "video" ? "Video" : "Kronometre",
+        tag: getActiveTag(),
+        type: "Ara Süre",
+        start,
+        end: t,
+        duration: dur
+      });
+      lastEndTime = t;
+      syncControls();
+      render();
+    });
+
+    function render() {
+      if (!records.length) {
+        logBody.innerHTML = '<tr><td colspan="7" class="muted">Henüz kayıt yok</td></tr>';
+        return;
+      }
+      logBody.innerHTML = records.map((r, i) => `
+        <tr>
+          <td>${i + 1}</td>
+          <td>${r.mode}</td>
+          <td><span class="badge">${r.tag}</span></td>
+          <td>${r.type}</td>
+          <td>${fmt(r.start)}</td>
+          <td>${fmt(r.end)}</td>
+          <td><strong>${fmt(r.duration)}</strong></td>
+        </tr>
+      `).join("");
+    }
+
+    exportBtn.addEventListener("click", () => {
+      const lines = ["No,Mod,Etiket,Tur,Baslangic_sn,Bitis_sn,Sure_sn"];
+      records.forEach((r, i) => {
+        lines.push(
+          `${i + 1},"${r.mode}","${r.tag}","${r.type}",${r.start.toFixed(3)},${r.end.toFixed(3)},${r.duration.toFixed(3)}`
+        );
+      });
+      const blob = new Blob(["\uFEFF" + lines.join("\n")], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "video_kronometre_analiz.csv";
+      a.click();
+      URL.revokeObjectURL(url);
+    });
+
+    clearBtn.addEventListener("click", () => {
+      records = [];
+      activeActionStart = null;
+      activeActionTag = null;
+      lastEndTime = null;
+      clockRunning = false;
+      clockBaseSec = 0;
+      clockToggleBtn.textContent = "Sayacı Başlat";
+      actionBtn.textContent = "Aksiyon Başlat";
+      actionBtn.className = "btn-go";
+      gapBtn.disabled = true;
+      statusEl.textContent = "Durum: Kayıtlar temizlendi";
+      syncControls();
+      render();
+    });
+
+    syncControls();
+  </script>
 </body>
 </html>
